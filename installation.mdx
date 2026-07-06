@@ -8,7 +8,7 @@ description: "Install CruciHiL with pip — base package or with optional extras
 - Python **3.10 or later** (3.11+ recommended)
 - pip
 
-CruciHiL is a pure-Python package with no C extensions in the base install.
+CruciHiL itself is pure Python — no compilation step is needed to install it.
 
 ## Install
 
@@ -35,14 +35,11 @@ The base install covers everything in the quickstart. Install extras when you ne
 
 | Extra | Command | What it adds |
 |---|---|---|
-| `analyze` | `pip install 'crucihil[analyze]'` | `crucihil analyze` — tree-sitter C/C++ parser for AI signal mapping |
-| `socketcan` | `pip install 'crucihil[socketcan]'` | SocketCAN backend (Linux CAN interfaces) |
-| `peak` | `pip install 'crucihil[peak]'` | PEAK PCAN adapter backend (Windows / Linux) |
-| `server` | `pip install 'crucihil[server]'` | FastAPI control plane + PostgreSQL |
-| `all` | `pip install 'crucihil[all]'` | All of the above |
+| `analyze` | `pip install 'crucihil[analyze]'` | `crucihil analyze` / `crucihil author` — tree-sitter C/C++ parser for AI signal mapping |
+| `frameworks` | `pip install 'crucihil[frameworks]'` | pytest / Robot Framework adoption layer — `run`, `verify`, and `author` with `--framework pytest\|robot` |
 
 <Note>
-`crucihil analyze` and the `analyze_component` MCP tool require `crucihil[analyze]`. The base package will not import or reference tree-sitter.
+`crucihil analyze`, `crucihil author`, and the `analyze_component` / `author_component` MCP tools require `crucihil[analyze]`. The base package will not import or reference tree-sitter. The SocketCAN and PEAK backends need no extra — `python-can` ships with the base install.
 </Note>
 
 ## Install from source

@@ -30,11 +30,28 @@
             "pages": [
               "cli/overview",
               "cli/run",
-              "cli/analyze",
-              "cli/discover",
+              "cli/scaffold",
               "cli/init",
-              "cli/agent",
-              "cli/scaffold"
+              "cli/discover",
+              "cli/analyze",
+              "cli/author",
+              "cli/verify",
+              "cli/import-results",
+              "cli/agent"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "Guides",
+        "groups": [
+          {
+            "group": "Guides",
+            "pages": [
+              "guides/frameworks",
+              "guides/custom-protocols",
+              "guides/self-hosting",
+              "guides/authentication"
             ]
           }
         ]

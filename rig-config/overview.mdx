@@ -130,7 +130,7 @@ Used for DoIP and SOME/IP communication.
 </ParamField>
 
 <ParamField path="someip_backend" type="string" required>
-  SOME/IP backend. Options: `python-someip`, `virtual`. See [Backends](/rig-config/backends).
+  SOME/IP backend. Options: `python-someip`, `vsomeip`. See [Backends](/rig-config/backends).
 </ParamField>
 
 <ParamField path="doip_backend" type="string" required>
@@ -185,7 +185,7 @@ Each pin entry accepts:
 </ParamField>
 
 <ParamField path="backend" type="string" default='"virtual_gpio"'>
-  GPIO backend. Options: `virtual_gpio`, `rpi_gpio`. See [Backends](/rig-config/backends).
+  GPIO backend. Options: `virtual_gpio`, `linux_gpio`. See [Backends](/rig-config/backends).
 </ParamField>
 
 ## `[rig.ecus.<name>]` — ECU definitions
@@ -219,6 +219,88 @@ Each ECU has a logical address and a transport. The framework uses this to route
 <ParamField path="boot_timeout" type="float" default="5.0">
   Seconds to wait for the ECU to become responsive after power-on. Platform-specific values belong here — never in test code (Rule R6). Example: virtual ECU `0.1`, Nvidia Orin `8.0`.
 </ParamField>
+
+## `[rig.udp.<name>]` — UDP interfaces
+
+Raw UDP interfaces for AV/robotics payloads. Currently virtual-only (`virtual_udp` stub); a real UDP transport ships in a later phase.
+
+```toml
+[rig.udp.telemetry]
+interface = "eth0"
+ip        = "192.168.1.10"
+port      = 5005
+backend   = "virtual_udp"
+```
+
+<ParamField path="interface" type="string" required>
+  OS interface name (e.g. `eth0`).
+</ParamField>
+
+<ParamField path="ip" type="string" required>
+  Local IP address to bind.
+</ParamField>
+
+<ParamField path="port" type="integer" default="0">
+  Local port to bind. `0` = ephemeral.
+</ParamField>
+
+<ParamField path="backend" type="string" default='"virtual_udp"'>
+  UDP backend. Options: `virtual_udp`, or a custom module path. See [Backends](/rig-config/backends).
+</ParamField>
+
+## `[rig.uds]` — UDS diagnostic channel
+
+A standalone UDS diagnostic channel. Currently virtual-only (`virtual_uds` stub). UDS over DoIP is already handled by `[rig.ethernet]` + `[rig.ecus]` — this section is not needed for that.
+
+```toml
+[rig.uds]
+backend = "virtual_uds"
+timeout = 2.0
+```
+
+<ParamField path="backend" type="string" default='"virtual_uds"'>
+  UDS backend. Options: `virtual_uds`, or a custom module path. See [Backends](/rig-config/backends).
+</ParamField>
+
+<ParamField path="timeout" type="float" default="2.0">
+  Default request timeout in seconds. Must be greater than 0.
+</ParamField>
+
+## `[rig.custom.<name>]` — Custom protocol interfaces
+
+Simulate a proprietary protocol by pairing a codec (the protocol grammar) with a transport. The codec must pass the round-trip verification harness before the rig loads it. Accessed in tests via `rig.bus`.
+
+```toml
+[rig.custom.motor_bus]
+backend     = "virtual_datagram"
+definitions = "defs/motor_protocol.yaml"
+codec       = "declarative"
+kind        = "datagram"
+```
+
+<ParamField path="backend" type="string" required>
+  Transport: a registry name (`virtual_datagram`, `virtual_stream`, `virtual_spi`, `virtual_i2c`) or a custom `"module.path:ClassName"`.
+</ParamField>
+
+<ParamField path="definitions" type="string" required>
+  Path to the protocol spec — a declarative wire-format YAML, or a `.dbc` for the built-in DBC codec.
+</ParamField>
+
+<ParamField path="codec" type="string" default='"declarative"'>
+  Codec that interprets `definitions`: `declarative`, `dbc`, or a custom `"module.path:ClassName"`.
+</ParamField>
+
+<ParamField path="kind" type="string" default='"datagram"'>
+  Transport shape: `datagram` or `stream`.
+</ParamField>
+
+<ParamField path="options" type="object" default="{}">
+  Free-form table passed to the transport's `connect()`.
+</ParamField>
+
+<Info>
+Custom protocols (the declarative wire-format YAML, AI spec import, and the verification harness) are covered in depth in [Custom Protocols](/guides/custom-protocols).
+</Info>
 
 ## `[rig.definitions]` — DBC files
 

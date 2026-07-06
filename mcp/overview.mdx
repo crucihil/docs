@@ -3,7 +3,7 @@ title: "MCP Server Overview"
 description: "Connect Claude, Copilot, or Cursor to CruciHiL's test infrastructure"
 ---
 
-CruciHiL ships a FastMCP server that exposes 14 tools to any MCP-compatible AI client. With the MCP server connected, an AI assistant can query rigs, trigger test runs, analyze failures, and generate new test suites — all from a conversation.
+CruciHiL ships a FastMCP server that exposes 18 tools to any MCP-compatible AI client. With the MCP server connected, an AI assistant can query rigs, trigger test runs, analyze failures, and generate new test suites — all from a conversation.
 
 ## Starting the MCP server
 
@@ -87,7 +87,7 @@ python -m crucihil.mcp.server
 
 Use the SSE transport. Add the server URL to your Copilot MCP configuration in VS Code settings.
 
-## Available tools (14 total)
+## Available tools (18 total)
 
 ### Rig management
 
@@ -127,6 +127,15 @@ Use the SSE transport. Add the server URL to your Copilot MCP configuration in V
 |---|---|
 | `generate_test_suite` | Scaffold YAML + Python from natural language, with DBC/TOML context |
 | `analyze_component` | Extract signal interface of a C/C++ SWC (requires `[analyze]` extra) |
+
+### Authoring and verification
+
+| Tool | Description |
+|---|---|
+| `author_component` | Author a self-verified test suite from component source — analyze → generate → baseline gate → write |
+| `verify_suite` | Mutation-verify a suite (native, pytest, or Robot) and return its strength report |
+| `get_strength_report` | Read a previously saved mutation strength report JSON |
+| `detect_coverage_gaps` | Compare a component contract against a run's recorded traces — untested signals and unreached value regions |
 
 ## Typical AI workflows
 

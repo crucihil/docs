@@ -13,12 +13,15 @@ crucihil --help
 
 | Command | Description |
 |---|---|
-| [`crucihil run`](/cli/run) | Run a YAML test suite against a rig TOML |
+| [`crucihil run`](/cli/run) | Run a test suite against a rig TOML (native, pytest, or Robot) |
 | [`crucihil analyze`](/cli/analyze) | Extract the signal interface of a C/C++ SWC using tree-sitter + AI |
+| [`crucihil author`](/cli/author) | Analyze a component and author a self-verified test suite |
+| [`crucihil verify`](/cli/verify) | Mutation-verify a suite — prove tests catch real regressions |
 | [`crucihil discover`](/cli/discover) | Probe local hardware and generate a rig TOML using AI |
-| [`crucihil init`](/cli/init) | Interactive wizard — create a rig TOML by answering prompts |
+| [`crucihil init`](/cli/init) | Interactive wizard — create a rig TOML, optionally register with cloud |
 | [`crucihil scaffold`](/cli/scaffold) | Generate a test project, custom backend stub, or runnable example |
 | [`crucihil agent`](/cli/agent) | Start the local agent daemon — connects to cloud via WebSocket |
+| [`crucihil import-results`](/cli/import-results) | Import existing JUnit XML / Robot output.xml into the cloud |
 | [`crucihil stub`](/cli/run) | Generate missing Python stub functions for a YAML suite |
 | `crucihil deregister` | Remove a rig's saved API key from `~/.crucihil/credentials.toml` |
 | `crucihil version` | Print the installed version |

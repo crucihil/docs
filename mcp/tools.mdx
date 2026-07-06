@@ -1,6 +1,6 @@
 ---
 title: "MCP Tools Reference"
-description: "Complete parameter and return value reference for all 14 CruciHiL MCP tools"
+description: "Complete parameter and return value reference for all 18 CruciHiL MCP tools"
 ---
 
 ## Rig management
@@ -532,6 +532,219 @@ Requires `pip install 'crucihil[analyze]'`.
   "review_required_count": 0
 }
 ```
+
+---
+
+## Authoring and verification
+
+### `author_component`
+
+Author a self-verified test suite from component source code. Chains: analyze (signal contract with evidence chains) → generate → baseline gate (must run green on the rig, with AI repair rounds) → write. Broken AI output never reaches disk — a deterministic static generator is the guaranteed fallback.
+
+Runs entirely on the machine hosting the MCP server (source code and rig TOML are local paths). Writes the suite files into `output_dir`.
+
+**Parameters:**
+
+<ParamField path="source_path" type="string" required>
+  Component source file or directory (local path).
+</ParamField>
+
+<ParamField path="component_name" type="string" required>
+  Component label (e.g. `BrakeController`).
+</ParamField>
+
+<ParamField path="rig_toml_path" type="string" default='"rigs/virtual.toml"'>
+  Rig the baseline gate runs against (virtual by default).
+</ParamField>
+
+<ParamField path="dbc_paths" type="list[string]">
+  DBC file paths for the signal corpus.
+</ParamField>
+
+<ParamField path="repo_root" type="string">
+  Firmware repo root — enables cross-component port-graph resolution (shared-memory indirection).
+</ParamField>
+
+<ParamField path="output_dir" type="string" default='"tests/suites"'>
+  Where the promoted suite is written.
+</ParamField>
+
+<ParamField path="suite_name" type="string">
+  Suite name (default: `<component>_contract`).
+</ParamField>
+
+<ParamField path="framework" type="string" default='"crucihil"'>
+  Output format: `crucihil` (native YAML+Python), `pytest`, or `robot`.
+</ParamField>
+
+<ParamField path="ai_provider" type="string">
+  Provider override: `anthropic`, `openai`, `gemini` (auto-detected from env vars if omitted).
+</ParamField>
+
+<ParamField path="max_repair_rounds" type="integer" default="2">
+  AI repair rounds before the static fallback.
+</ParamField>
+
+**Returns:**
+
+```json
+{
+  "suite_name": "brake_controller_contract",
+  "framework": "crucihil",
+  "yaml_path": "tests/suites/brake_controller_contract.yaml",
+  "py_path": "tests/suites/brake_controller_contract.py",
+  "contract_path": "contracts/BrakeController.json",
+  "generator": "ai",
+  "test_functions": ["test_brake_demand_response", "..."],
+  "review_tests": [],
+  "baseline": { "total": 5, "passed": 5 },
+  "repair_attempts": 0
+}
+```
+
+On failure, returns `{"error": "...", "stage": "analyze" | "generate" | "baseline" | "write"}`.
+
+---
+
+### `verify_suite`
+
+Mutation-verify a test suite and return its strength report. Runs the suite once as a baseline, then once per mutation. Outcome per test: `caught` (test failed — good), `missed` (test stayed green while the behavior was broken — vacuous), `wrong_reason` (test went blocked/error instead of failing). A suite score of `1.0` means every planned mutation was caught.
+
+Works on native CruciHiL suites and on existing pytest / Robot Framework suites with zero rewrites.
+
+**Parameters:**
+
+<ParamField path="suite_path" type="string" required>
+  Native YAML manifest, or a pytest/Robot test tree when `framework` is given. A YAML manifest with a `framework:` field routes automatically.
+</ParamField>
+
+<ParamField path="rig_toml_path" type="string" default='"rigs/virtual.toml"'>
+  Rig the verification runs against.
+</ParamField>
+
+<ParamField path="framework" type="string">
+  `pytest` | `robot` to verify a foreign suite unchanged; omit for native (or manifest-declared).
+</ParamField>
+
+<ParamField path="contract_path" type="string">
+  Contract artifact (`contracts/<component>.json`) — sharpens the mutation plan with the component's real outputs.
+</ParamField>
+
+<ParamField path="max_runs" type="integer" default="20">
+  Cap on mutation runs (priority-ordered).
+</ParamField>
+
+<ParamField path="report_path" type="string">
+  Also save the full report JSON here (readable later via `get_strength_report`).
+</ParamField>
+
+**Returns:**
+
+```json
+{
+  "suite_name": "brake_controller_contract",
+  "rig": "Virtual_Sim",
+  "generated_at": "2026-07-05T12:00:00+00:00",
+  "suite_score": 1.0,
+  "per_test": {
+    "brake_demand_response": {
+      "caught": 3, "missed": 0, "wrong_reason": 0,
+      "planned": 3, "score": 1.0
+    }
+  },
+  "results": [
+    {
+      "test_id": "brake_demand_response",
+      "mutation": {
+        "mutation_type": "dead_dut",
+        "label": "DUT silent — all output messages stopped",
+        "params": {}
+      },
+      "outcome": "caught",
+      "evidence": "Expected BrakeStatus.Pressure >= 75.0, got timeout",
+      "baseline_status": "pass",
+      "mutated_status": "fail"
+    }
+  ],
+  "unverifiable": {},
+  "planned_mutations": [...],
+  "report_path": "reports/strength.json"
+}
+```
+
+`report_path` appears only when it was requested. On failure, returns `{"error": "..."}`.
+
+---
+
+### `get_strength_report`
+
+Read a previously saved mutation strength report JSON.
+
+**Parameters:**
+
+<ParamField path="report_path" type="string" required>
+  Path passed to `verify_suite`'s `report_path` (or `crucihil verify --report`).
+</ParamField>
+
+**Returns:** The saved strength report (same shape as `verify_suite`), or `{"error": "..."}` if the file is missing or not valid JSON.
+
+---
+
+### `detect_coverage_gaps`
+
+Find what a component's tests never exercised (coverage gaps). Compares the component contract (which signals the component touches) against the signal traces recorded by a run's tests. Reports signals never tested at all and value regions never reached ("never tested BrakePressure > 80% of range"), each with a proposed gap test whose description can be passed straight to `generate_test_suite`.
+
+**Parameters:**
+
+<ParamField path="run_id" type="string" required>
+  The run whose recorded traces to analyze.
+</ParamField>
+
+<ParamField path="contract_path" type="string" required>
+  Contract artifact (`contracts/<component>.json`).
+</ParamField>
+
+<ParamField path="dbc_paths" type="list[string]">
+  DBCs for signal ranges (defaults to the DBCs the contract entries reference).
+</ParamField>
+
+**Returns:**
+
+```json
+{
+  "component": "BrakeController",
+  "contract_signals": 4,
+  "traced_tests": ["brake_demand_response"],
+  "signals": {
+    "BrakeStatus.Pressure": {
+      "dbc_min": 0.0,
+      "dbc_max": 100.0,
+      "observed_min": 0.0,
+      "observed_max": 60.0,
+      "tested_by": ["brake_demand_response"]
+    }
+  },
+  "gaps": [
+    {
+      "signal": "BrakeStatus.Pressure",
+      "kind": "upper_range",
+      "detail": "never tested BrakeStatus.Pressure > 60.0 — the top 40% of its DBC range [0.0, 100.0] is unexercised",
+      "threshold": 60.0
+    }
+  ],
+  "proposed_tests": [
+    {
+      "signal": "BrakeStatus.Pressure",
+      "value": 100.0,
+      "description": "Set BrakeStatus.Pressure to 100.0 and verify the component's response — ...",
+      "generate_test_suite_args": { "suite_name": "gap_brakestatus_pressure", "description": "..." }
+    }
+  ],
+  "run_id": "uuid-..."
+}
+```
+
+Gap `kind` is one of `untested`, `upper_range`, `lower_range`. On failure, returns `{"error": "..."}`.
 
 ## See also
 

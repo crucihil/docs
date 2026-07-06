@@ -20,73 +20,77 @@ crucihil scaffold --example hello_world
 This creates:
 
 ```
-hello_world/
+examples/hello_world/
 ├── rigs/
 │   └── virtual.toml          # virtual rig — no hardware needed
-├── defs/
-│   └── vehicle_can.dbc       # sample DBC with a few messages
 ├── suites/
-│   └── hello_world.yaml      # YAML suite manifest
+│   └── hello.yaml            # YAML suite manifest
 └── tests/
-    └── hello_world.py        # Python test functions
+    └── hello.py              # Python test functions
 ```
 
 ## Step 2 — Run the suite
 
 ```bash
-cd hello_world
-crucihil run --suite suites/hello_world.yaml --rig rigs/virtual.toml
+cd examples/hello_world
+crucihil run --suite suites/hello.yaml --rig rigs/virtual.toml
 ```
 
 Expected output:
 
 ```
-Suite  : hello_world v1.0.0  (3 tests)
+Suite  : hello_world v1.0.0  (2 tests)
 Rig    : rigs/virtual.toml
 
-  ✓ [PASS   ] engine_startup  (0.012s)
-  ✓ [PASS   ] can_heartbeat   (0.008s)
-  ✓ [PASS   ] always_pass     (0.001s)
+  ✓ [PASS   ] framework_works  (0.002s)
+  ✓ [PASS   ] power_cycle  (0.000s)
 
-3 passed · 0 failed · 0 blocked · 0 errored  (0.021s total)
+2 tests  2 passed
 ```
 
 ## Step 3 — Understand the test
 
-Open `tests/hello_world.py`. A typical test looks like this:
+Open `tests/hello.py`:
 
 ```python
-async def test_engine_startup(rig: Rig) -> None:
-    result = await rig.can.expect(
-        signal="EngineData.RPM",
-        condition=lambda v: v > 800,
-        timeout=2.0,
-    )
-    assert result.passed, result.fail_msg
+async def test_framework_works(rig: Rig) -> None:
+    assert rig is not None
+    assert rig.config.name == "hello_rig"
 ```
 
 A few things to notice:
 
 - **`async def`** — all tests are coroutines. CruciHiL uses asyncio throughout.
 - **`rig: Rig`** — the framework injects the `Rig` object. Tests never construct it.
-- **`rig.can.expect(...)`** — no CAN interface name, no backend-specific code. This same function call works against a virtual backend in CI and a PEAK adapter on your bench.
 
-The YAML manifest (`suites/hello_world.yaml`) declares the setup steps that run before this function:
+For a signal-level test, scaffold the `can_signals` example (`crucihil scaffold --example can_signals`). Its tests use `rig.can.expect()`:
+
+```python
+async def test_signal_range_check(rig: Rig) -> None:
+    result = await rig.can.expect(
+        signal="EngineData.RPM",
+        condition=lambda v: 0.0 <= v <= 8000.0,
+        timeout=3.0,
+    )
+    assert result.passed, f"RPM out of range [0, 8000]: {result.fail_msg}"
+```
+
+No CAN interface name, no backend-specific code — this same function call works against a virtual backend in CI and a PEAK adapter on your bench. The YAML manifest declares the setup steps that run before the function:
 
 ```yaml
 tests:
-  - id: engine_startup
-    name: "ECU reaches idle RPM after ignition"
+  - id: signal_range_check
+    name: Signal stays within range
     setup:
       - sim.set:   { signal: "EngineData.RPM", value: 1500.0 }
       - sim.start: EngineData
     teardown:
       - sim.stop: EngineData
-    module: tests.hello_world
-    function: test_engine_startup
+    module: tests.can_signals
+    function: test_signal_range_check
 ```
 
-The `sim.set` step puts a value into the virtual bus; `sim.start` begins broadcasting the CAN message at its DBC-defined cycle time. The test function then asserts that the signal crosses a threshold.
+The `sim.set` step puts a value into the virtual bus; `sim.start` begins broadcasting the CAN message at its DBC-defined cycle time. The test function then asserts on the decoded signal value.
 
 ## Step 4 — Get a report
 
@@ -94,7 +98,7 @@ Add `--html` to generate a self-contained HTML report:
 
 ```bash
 crucihil run \
-  --suite suites/hello_world.yaml \
+  --suite suites/hello.yaml \
   --rig rigs/virtual.toml \
   --html report.html
 ```
@@ -105,7 +109,7 @@ For JUnit XML (CI integration):
 
 ```bash
 crucihil run \
-  --suite suites/hello_world.yaml \
+  --suite suites/hello.yaml \
   --rig rigs/virtual.toml \
   --output results.xml
 ```
