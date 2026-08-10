@@ -111,12 +111,44 @@ Available keywords:
 | `Set Signal` | Set a simulated signal value |
 | `Start Message` | Start periodic transmission of a DBC message |
 | `Stop Message` | Stop periodic transmission of a DBC message |
-| `Expect Signal` | Assert a signal enters `[min, max]` within a timeout; returns the value |
+| `Expect Signal` | Assert a signal satisfies every given bound within a timeout; returns the value |
+| `Expect Stable` | Assert a signal holds within `±tolerance` for a continuous `window` |
 | `Inject Fault` | Activate a fault for the rest of the test (e.g. `Inject Fault  can_dropout  arb_id=256`) |
 | `Clear Faults` | Deactivate every fault injected by the library (reverse order) |
 | `Require Rig Healthy` | Raise `BlockedError` (→ `blocked`, not `fail`) when the rig is down |
 | `Block Test` | Explicitly mark the current test blocked: precondition not met |
 | `Disconnect Rig` | Tear the rig down (suite teardown) — always safe to call |
+
+### Assertion predicates
+
+`Expect Signal` takes any combination of bounds, applied with AND:
+
+| Argument | Meaning |
+|---|---|
+| `min=` / `max=` | Inclusive bounds |
+| `above=` / `below=` | Strict bounds |
+| `equals=` | Equality — exact unless `tolerance=` is also given |
+| `tolerance=` | Allowed deviation either side of `equals=` |
+| `timeout=` | Seconds to wait for the bounds to be satisfied (default `1.0`) |
+
+```robotframework
+Expect Signal   EngineData.RPM          min=800                 timeout=2.0
+Expect Signal   BrakeStatus.Active      equals=1
+Expect Signal   EngineData.CoolantTemp  below=110
+Expect Signal   EngineData.RPM          equals=800  tolerance=50
+Expect Stable   EngineData.RPM          tolerance=25  window=0.5  timeout=3.0
+```
+
+Calling `Expect Signal` with no bound at all raises `BlockedError` — an
+assertion that cannot fail is an authoring mistake, not a firmware failure,
+so it is reported as `blocked` rather than a misleading `pass`.
+
+<Warning>
+`crucihil verify` finds asserted signals by scanning for direct calls to
+these keywords. If you wrap them in your own higher-level keyword, the
+mutation planner cannot see through the wrapper — pass an explicit
+`--contract` so those tests are still verified.
+</Warning>
 
 **`CruciHiLListener`** (Listener v3) streams Robot results as CruciHiL test results: `PASS` → `pass`, `SKIP` → `skip`, a `FAIL` whose message contains `BlockedError` → `blocked`, any other `FAIL` → `fail`.
 
