@@ -3,7 +3,15 @@ title: "YAML Manifest Reference"
 description: "Complete schema reference for the CruciHiL v2 YAML suite manifest"
 ---
 
-A CruciHiL test suite is defined by a YAML manifest file. One YAML file = one test suite. The manifest declares metadata, hardware requirements, DBC paths, default values, and per-test configurations. Test logic lives in Python functions referenced from the manifest.
+A CruciHiL test suite is defined by a YAML manifest file. One YAML file = one test suite. The manifest declares metadata, hardware requirements, DBC paths, default values, and per-test configurations.
+
+Assertions can live in the manifest itself, in an [`expect:` block](#expect-declarative-assertions), or in a Python function the manifest points at — or both. A test needs at least one of the two.
+
+<Warning>
+A test with neither an `expect:` block nor a `module:` + `function:` pair is
+rejected when the manifest loads. Such a test can never fail, so reporting it
+as a pass would manufacture confidence rather than measure it.
+</Warning>
 
 ## Full example
 
@@ -270,7 +278,60 @@ record:
   Signals to capture during the test. Recorded as time-value pairs. Available in results detail and via `get_signal_trace` MCP tool.
 </ParamField>
 
+### `expect` — declarative assertions
+
+Each entry states one thing that must be true. Entries combine with AND, and the test fails on the first one that is not met.
+
+```yaml
+expect:
+  - { signal: "EngineData.RPM",        below: 8000,       within: 2s }
+  - { signal: "BrakeStatus.Active",    equals: 1,         within: 200ms }
+  - { signal: "EngineData.RPM",        equals: 800,       tolerance: "5%" }
+  - { signal: "VehicleSpeed.Speed",    between: [0, 130] }
+  - { signal: "EngineData.RPM",        stable_within: 25, for: 500ms, within: 3s }
+  - { message: "EngineData",           cycle_time: 10ms,  tolerance: "15%" }
+```
+
+**Value bounds** — give at least one. They apply to the signal named by `signal:`.
+
+| Key | Meaning |
+|---|---|
+| `at_least` / `min` | Inclusive lower bound (`>=`) |
+| `at_most` / `max` | Inclusive upper bound (`<=`) |
+| `above` | Strict lower bound (`>`) |
+| `below` | Strict upper bound (`<`) |
+| `equals` | Equality — exact unless `tolerance` accompanies it |
+| `between` | Inclusive range, `[low, high]` |
+| `tolerance` | Deviation allowed around `equals`. A number is absolute; `"15%"` is relative to the target |
+
+**Stability** — `stable_within` asserts the signal holds within an absolute band for a continuous window.
+
+| Key | Meaning |
+|---|---|
+| `stable_within` | Absolute band the signal must stay inside |
+| `for` | Length of the continuous window (default `100ms`) |
+
+**Timing** — `cycle_time` asserts a message's transmission cadence. It takes `message:` rather than `signal:`, because cadence is a property of the frame.
+
+| Key | Meaning |
+|---|---|
+| `cycle_time` | Expected period, e.g. `10ms` |
+| `tolerance` | Allowed deviation (default `"10%"`) |
+| `samples` | Frames to observe (default `10`, minimum `2`) |
+
+**Every entry** accepts `within:`, the time the assertion may wait before failing (default `1s`). Durations are written as `250us`, `200ms`, `2s`, `5m`, `4h`, or a bare number of seconds.
+
+<Note>
+Unknown keys are rejected when the manifest loads. `bellow: 8000` is an error,
+not a silently dropped bound — a dropped bound would leave the test asserting
+nothing, which is the failure mode this block exists to prevent.
+</Note>
+
+Declarative assertions are visible to [`crucihil verify`](/cli/verify): the mutation planner reads `expect:` blocks the same way it reads `rig.can.expect()` calls, so a YAML-only suite gets a real strength score.
+
 ### Python implementation
+
+Optional when the test has an `expect:` block. When both are present, the Python function runs first (stimulus) and the checks are evaluated after it (assertions).
 
 <ParamField path="module" type="string">
   Dotted Python module path containing the test function (e.g. `tests.suites.engine_functions`). Resolved against `sys.path`.
