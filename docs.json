@@ -18,7 +18,7 @@
         "groups": [
           {
             "group": "Getting Started",
-            "pages": ["introduction", "installation", "quickstart"]
+            "pages": ["introduction", "installation", "quickstart", "connect-a-rig"]
           }
         ]
       },

@@ -53,6 +53,13 @@ On first boot with a `registration_token`, the agent:
 
 On subsequent boots, the agent reads the saved key from credentials — no token needed.
 
+<Note>
+Token self-registration applies to **self-hosted** deployments only — hosted
+instances refuse the static registration token. There, register the rig from
+the dashboard as an org admin and give the agent the resulting API key: see
+[Connect a Rig to the Dashboard](/connect-a-rig).
+</Note>
+
 Without a `[rig.cloud]` section, the agent runs in **local-only mode**: tests can be triggered via `crucihil run` but the cloud dashboard and MCP tools will not see this rig.
 
 ## WebSocket protocol
