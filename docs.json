@@ -2,11 +2,26 @@
   "$schema": "https://mintlify.com/docs.json",
   "theme": "mint",
   "name": "CruciHiL",
+  "logo": {
+    "light": "/logo/light.svg",
+    "dark": "/logo/dark.svg",
+    "href": "https://crucihil.io"
+  },
   "favicon": "/favicon.svg",
   "colors": {
-    "primary": "#6366f1",
-    "light": "#818cf8",
-    "dark": "#4f46e5"
+    "primary": "#E5281F",
+    "light": "#FF7A72",
+    "dark": "#E5281F"
+  },
+  "background": {
+    "color": {
+      "light": "#FFFFFF",
+      "dark": "#08090A"
+    }
+  },
+  "fonts": {
+    "heading": { "family": "Inter", "weight": 600 },
+    "body": { "family": "Inter" }
   },
   "appearance": {
     "default": "dark"
